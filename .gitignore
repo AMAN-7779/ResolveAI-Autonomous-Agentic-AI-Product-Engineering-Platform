@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.env
+runtime/
+*.sqlite*
+*.webm.tmp
+test-results/
+
