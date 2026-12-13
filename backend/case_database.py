@@ -18,6 +18,9 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 ROOT = Path(__file__).resolve().parents[1]
+from dotenv import load_dotenv
+
+load_dotenv(ROOT / ".env")
 RUNTIME = Path(os.getenv("RELAY_RUNTIME", ROOT / "runtime"))
 RUNTIME.mkdir(parents=True, exist_ok=True)
 DATABASE_URL = os.environ.get(

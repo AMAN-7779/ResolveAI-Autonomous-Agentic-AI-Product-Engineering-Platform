@@ -4,6 +4,8 @@ import copy
 import subprocess
 import re
 
+from knowledge_reviews import article_library
+from investigate_message_delivery import investigate_delivery
 from sandbox.campaign_calling_rules import inspect_call
 from case_database import Article, Case, Event, record
 from interpret_case_message import interpret
@@ -17,7 +19,7 @@ QUESTIONS = {
 
 
 def reply(db, case, body):
-    record(db, case, "Response", "Relay", body)
+    record(db, case, "Response", "Mira", body)
 
 
 def classify(db, case, category, reason):
@@ -26,7 +28,7 @@ def classify(db, case, category, reason):
             db,
             case,
             "Decision",
-            "Relay",
+            "Mira",
             reason,
             previous=case.category,
             classification=category,
@@ -47,6 +49,7 @@ def product_draft(db, case, ctx):
         "revision": len(revisions) + 1,
         "problem": ctx["problem"],
         "users": ctx["users"],
+        "business_impact": f"Improves operational efficiency for {ctx['users']} toward target: {ctx['goal']}",
         "success metric": ctx["goal"],
         "scope": ctx.get("change")
         or (
@@ -60,6 +63,9 @@ def product_draft(db, case, ctx):
         "dependencies": "Confirm access to call transcripts and supported languages."
         if notes
         else "Confirm data access and delivery owner.",
+        "edge_cases": "Missing or low-quality call transcripts fall back to manual entry; regional language mix requires owner sign-off."
+        if notes
+        else "Unavailable upstream data falls back to manual workflow; confirm edge-case owner before build.",
         "acceptance": "Agent can edit and save a draft. Manual notes remain available if a transcript is missing."
         if notes
         else "Demonstrate the agreed task with an affected user and measure the stated goal.",
@@ -75,7 +81,7 @@ def product_draft(db, case, ctx):
         db,
         case,
         "PRD",
-        "Relay",
+        "Mira",
         "Product requirements ready for stakeholder review.",
         **draft,
     )
@@ -195,7 +201,7 @@ def propose(db, case, ctx, strategy):
             db,
             case,
             "Pull request",
-            "Relay",
+            "Mira",
             f"Local review #{attempt}: apply the branch's business date.",
             commit=review["commit"],
             diff=review["diff"],
@@ -223,7 +229,8 @@ def handle_message(db, case, message, actor, failure_demo=False):
         .limit(12)
         .all()
     )
-    knowledge = db.query(Article).order_by(Article.id.desc()).limit(20).all()
+    library = article_library(db)
+    knowledge = [entry for entry in library if entry["status"] == "Current"]
     record(db, case, "Message", actor, message)
     if re.search(
         r"^(status|any update|what.?s the status|what happened|progress)\b",
@@ -248,14 +255,15 @@ def handle_message(db, case, message, actor, failure_demo=False):
     relevant = sorted(
         knowledge,
         key=lambda a: len(
-            words & set(re.findall(r"[a-z]{4,}", (a.title + " " + a.body).lower()))
+            words
+            & set(re.findall(r"[a-z]{4,}", (a["title"] + " " + a["body"]).lower()))
         ),
         reverse=True,
     )
     knowledge = [
         a
         for a in relevant
-        if words & set(re.findall(r"[a-z]{4,}", (a.title + " " + a.body).lower()))
+        if words & set(re.findall(r"[a-z]{4,}", (a["title"] + " " + a["body"]).lower()))
     ][:4]
     if knowledge:
         record(
@@ -264,19 +272,19 @@ def handle_message(db, case, message, actor, failure_demo=False):
             "Knowledge",
             "Knowledge library",
             "Retrieved related decisions and rules.",
-            sources=[{"title": a.title, "body": a.body} for a in knowledge],
+            sources=[{"title": a["title"], "body": a["body"]} for a in knowledge],
         )
     facts, metrics = interpret(
         message,
         ctx,
         [e.body[:600] for e in reversed(recent)],
-        [a.body[:300] for a in knowledge],
+        [a["body"][:300] for a in knowledge],
     )
     record(
         db,
         case,
         "Interpretation",
-        "Relay",
+        "Mira",
         "Interpreted the request and available context.",
         **metrics,
     )
@@ -296,8 +304,31 @@ def handle_message(db, case, message, actor, failure_demo=False):
         value = getattr(facts, key)
         if value:
             ctx[key] = value
-    if route == "product" and ctx.get("requirements"):
-        ctx["pending_change"] = facts.change or message
+    policy = next((entry for entry in library if entry["id"] == route), None)
+    if route in ("calling", "collections") and policy and policy["status"] != "Current":
+        case.status = "Needs evidence"
+        record(
+            db,
+            case,
+            "Blocker",
+            "Knowledge library",
+            "The applicable business rule needs review.",
+            source=policy["title"],
+            reason=policy["reason"],
+        )
+        reply(
+            db,
+            case,
+            "A product owner needs to verify the applicable rule before this investigation can proceed.",
+        )
+    elif route == "product" and ctx.get("requirements"):
+        proposal = {"statement": facts.change or message, "author": actor}
+        if ctx.get("pending_change"):
+            ctx.setdefault("queued_changes", []).append(proposal)
+        else:
+            ctx["resume_after_conflict"] = case.status
+            ctx["pending_change"] = proposal["statement"]
+            ctx["change_author"] = actor
         case.status = "Conflict review"
         record(
             db,
@@ -306,7 +337,7 @@ def handle_message(db, case, message, actor, failure_demo=False):
             actor,
             "New feedback requires a decision against the previous scope.",
             existing=ctx["requirements"][-1]["scope"],
-            requested=ctx["pending_change"],
+            requested=proposal["statement"],
         )
         reply(
             db,
@@ -315,6 +346,8 @@ def handle_message(db, case, message, actor, failure_demo=False):
         )
     elif route == "collections":
         investigate_collections(db, case, ctx)
+    elif route == "delivery":
+        investigate_delivery(db, case, ctx, message)
     elif route == "calling":
         classify(
             db,
@@ -425,13 +458,17 @@ def act(db, case, action, actor, note):
             "Re-ran the original comparison against the reviewed sandbox code.",
             **report,
         )
-    elif action in ("adopt", "keep") and status == "Conflict review":
+    elif action in ("adopt", "keep", "merge") and status == "Conflict review":
         requested = ctx.pop("pending_change")
-        if action == "adopt":
-            ctx["change"] = requested
+        if action == "merge" and not note.strip():
+            raise ValueError(
+                "Write the agreed combined requirement in the decision note."
+            )
+        if action in ("adopt", "merge"):
+            ctx["change"] = note.strip() if action == "merge" else requested
             product_draft(db, case, ctx)
         else:
-            case.status = (
+            case.status = ctx.get("resume_after_conflict") or (
                 "In delivery"
                 if ctx["requirements"][-1]["approval"] == "Approved"
                 else "Awaiting approval"
@@ -442,10 +479,22 @@ def act(db, case, action, actor, note):
             "Decision",
             actor,
             "Adopted feedback in a new revision."
-            if action == "adopt"
+            if action in ("adopt", "merge")
             else "Retained the previous scope.",
             feedback=requested,
+            stakeholder=ctx.pop("change_author", "Requester"),
+            resolution=action,
+            note=note,
         )
+        ctx.pop("resume_after_conflict", None)
+        if ctx.get("queued_changes"):
+            queued = ctx["queued_changes"].pop(0)
+            ctx.update(
+                resume_after_conflict=case.status,
+                pending_change=queued["statement"],
+                change_author=queued["author"],
+            )
+            case.status = "Conflict review"
     elif action == "approve" and status == "Awaiting approval":
         draft = ctx["requirements"][-1]
         draft["approval"] = "Approved"

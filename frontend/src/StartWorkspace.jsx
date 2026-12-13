@@ -17,8 +17,15 @@ import {
   X,
   Activity,
   Network,
+  LayoutDashboard,
 } from "lucide-react";
+import AccountAccessPage from "./AccountAccessPage";
+import KnowledgeLibrary from "./KnowledgeLibrary";
+import EvaluationResults from "./EvaluationResults";
+import ScenarioLab from "./ScenarioLab";
+import WorkflowQueue from "./WorkflowQueue";
 import CaseConversation from "./CaseConversation";
+import OperationsDashboard from "./OperationsDashboard";
 import { request, demoToken, formatTime, money } from "./WorkspaceApi";
 import "./WorkspaceStyles.css";
 
@@ -37,11 +44,11 @@ const examples = [
 function Workspace() {
   const [session, setSession] = useState(null),
     [role, setRole] = useState("Requester"),
-    [secret, setSecret] = useState(""),
-    [entered, setEntered] = useState("");
-  const [page, setPage] = useState("Case inbox"),
+    [secret, setSecret] = useState("");
+  const [page, setPage] = useState("Dashboard"),
     [items, setItems] = useState([]),
-    [item, setItem] = useState(null);
+    [item, setItem] = useState(null),
+    [dashboardData, setDashboardData] = useState(null);
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState("All cases"),
     [modal, setModal] = useState(false),
@@ -54,8 +61,16 @@ function Workspace() {
     [report, setReport] = useState(null),
     [day, setDay] = useState("2026-12-10"),
     [branch, setBranch] = useState("Pune");
-  const token = session?.demo ? demoToken(role) : secret;
-  const refresh = () => request("cases", token).then(setItems);
+  const token = session?.account ? "cookie" : session?.demo ? demoToken(role) : secret;
+  async function logout() {
+    await request("auth/signout", "", {});
+    location.replace("/");
+  }
+  const refresh = () =>
+    Promise.all([
+      request("cases", token).then(setItems),
+      request("dashboard", token).then(setDashboardData),
+    ]);
   useEffect(() => {
     request("session", "")
       .then(setSession)
@@ -136,10 +151,16 @@ function Workspace() {
       (i.title + " " + i.category).toLowerCase().includes(query.toLowerCase()),
   );
   const nav = [
+    ["Dashboard", LayoutDashboard],
     ["Case inbox", Inbox],
+    ["Workflow queue", Activity],
+    ["Scenario lab", Layers3],
+    ["Evaluations", CircleCheck],
     ["Knowledge", BookOpen],
     ["Sandbox", FlaskConical],
   ];
+  if (!session) return <main className="access-page">{error || "Opening workspace…"}</main>;
+  if (!session.demo && !token) return <AccountAccessPage session={session} onToken={setSecret} onAccount={account=>setSession({...session,account})}/>;
   return (
     <div className="shell">
       <aside className={"rail " + (mobile ? "opened" : "")}>
@@ -147,7 +168,7 @@ function Workspace() {
           <span className="brand-icon">
             <Network size={23} />
           </span>
-          Relay
+          Mira
           <button
             className="mobile-close"
             aria-label="Close navigation"
@@ -182,7 +203,9 @@ function Workspace() {
             <i />
             {session?.interpreter || "Connecting"}
           </div>
-          {session?.demo && (
+          {session.account && <div>{session.account.name} · {session.account.role}</div>}
+          {!session.demo && <button className="rail-signout" onClick={()=>run(logout)}>Sign out</button>}
+          {session?.demo && !session.account && (
             <label>
               Demo role
               <select value={role} onChange={(e) => setRole(e.target.value)}>
@@ -215,29 +238,7 @@ function Workspace() {
               </button>
             </div>
           )}
-          {session && !session.demo && !secret ? (
-            <form
-              className="card pad"
-              onSubmit={(e) => {
-                e.preventDefault();
-                run(async () => {
-                  await request("cases", entered);
-                  setSecret(entered);
-                  setEntered("");
-                });
-              }}
-            >
-              <h2>Workspace access</h2>
-              <input
-                type="password"
-                aria-label="Access token"
-                value={entered}
-                onChange={(e) => setEntered(e.target.value)}
-                placeholder="Workspace access token"
-              />
-              <button className="primary">Sign in</button>
-            </form>
-          ) : page === "Case details" && item ? (
+          {page === "Case details" && item ? (
             <>
               <button className="back" onClick={() => navigate("Case inbox")}>
                 <ArrowLeft size={15} />
@@ -246,29 +247,49 @@ function Workspace() {
               <CaseConversation
                 key={item.id}
                 item={item}
-                role={session?.demo ? role : null}
+                role={session?.account?.role || (session?.demo ? role : null)}
                 busy={busy}
                 openCase={openCase}
                 send={(message) => update("messages", { message })}
                 perform={(action, note) => update("actions", { action, note })}
               />
             </>
+          ) : page === "Dashboard" ? (
+            <OperationsDashboard
+              data={dashboardData}
+              busy={busy}
+              onNavigate={navigate}
+              onOpenCase={openCase}
+              onIntake={(text) =>
+                run(async () => {
+                  const result = await request("cases", token, {
+                    message: text,
+                  });
+                  setItem(result);
+                  setPage("Case details");
+                  await refresh();
+                })
+              }
+            />
+          ) : page === "Scenario lab" ? (
+            <ScenarioLab busy={busy} launch={turns => run(async () => {
+              let result = await request("cases", token, {message: turns[0]});
+              setItem(result);
+              for (const message of turns.slice(1)) {
+                result = await request("cases/"+result.id+"/messages", token, {message,version:result.version});
+                setItem(result);
+              }
+              setPage("Case details");
+              await refresh();
+            })}/>
+          ) : page === "Evaluations" ? (
+            <EvaluationResults token={token}/>
+          ) : page === "Workflow queue" ? (
+            <WorkflowQueue cases={items} openCase={openCase}/>
           ) : page === "Knowledge" ? (
-            <>
-              <h1>Knowledge library</h1>
-              <p className="subtitle">
-                Business rules and verified outcomes used in investigations.
-              </p>
-              <div className="article-list">
-                {articles.map((a) => (
-                  <article className="card pad" key={a.id}>
-                    <BookOpen size={18} />
-                    <h3>{a.title}</h3>
-                    <p>{a.body}</p>
-                  </article>
-                ))}
-              </div>
-            </>
+            <KnowledgeLibrary articles={articles} role={session.account?.role || (session.demo ? role : null)} busy={busy} review={(article, data)=>run(async()=>{
+              setArticles(await request("knowledge/"+article.id+"/reviews",token,{...data,review_id:article.review_id}));
+            })}/>
           ) : page === "Sandbox" ? (
             <>
               <h1>Collection sandbox</h1>

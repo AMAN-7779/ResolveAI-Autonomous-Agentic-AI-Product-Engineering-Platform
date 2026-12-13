@@ -41,7 +41,7 @@ const server = spawn(
       DATABASE_URL: "sqlite:///" + resolve(run, "demo.sqlite"),
       RELAY_RUNTIME: run,
       RELAY_DEMO_MODE: "1",
-      OPENAI_API_KEY: "",
+      GEMINI_API_KEY: "",
     },
     stdio: ["ignore", "ignore", "inherit"],
   },
@@ -123,6 +123,16 @@ try {
     .getByRole("button", { name: "Case inbox", exact: true })
     .first()
     .click();
+  await page.getByRole("button",{name:"Scenario lab",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Run scenario"})).toHaveCount(5);
+  await page.locator("section").filter({has:page.getByRole("heading",{name:"Failed autonomous resolution"})}).getByRole("button",{name:"Run scenario"}).click();
+  await expect(page.getByText("Escalated",{exact:true})).toBeVisible();
+  await expect(page.locator(".case-aside").getByText("MSG-104",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Workflow queue",exact:true}).click();
+  await expect(page.getByRole("button",{name:/Customers are missing WhatsApp/})).toBeVisible();
+  await page.getByRole("button",{name:"Evaluations",exact:true}).click();
+  await expect(page.getByRole("heading",{name:/checks passed/})).toBeVisible();
+  await page.getByRole("button",{name:"Case inbox",exact:true}).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
     page.getByRole("heading", { name: "Case inbox", exact: true }),

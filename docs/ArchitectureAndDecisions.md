@@ -6,7 +6,7 @@ The browser sends a message to FastAPI with a workspace credential. The API open
 
 PostgreSQL stores cases, chronological events, sandbox payments and knowledge articles. Foreign keys connect events to cases. JSONB stores varying evidence, versioned requirements and reviewed commits. The inspector can reconstruct earlier decisions from append-only workflow events. Role tokens identify a role in a single shared workspace. The demo intentionally lets a person switch roles to show approval boundaries.
 
-The sandbox uses a local Git repository per case and attempt. The original rule groups by UTC date. A correction uses the branch's time zone. Regression tests cover midnight in Pune, the previous evening in New York and an ordinary daytime payment. Engineering approval verifies the reviewed commit, reruns tests, merges the change in the sandbox and compares the same report using the merged code. Case-local review records serve as pull requests inside Relay. Remote GitHub PR creation would require a separate authenticated integration.
+The sandbox uses a local Git repository per case and attempt. The original rule groups by UTC date. A correction uses the branch's time zone. Regression tests cover midnight in Pune, the previous evening in New York and an ordinary daytime payment. Engineering approval verifies the reviewed commit, reruns tests, merges the change in the sandbox and compares the same report using the merged code. Case-local review records serve as pull requests inside Mira. Remote GitHub PR creation would require a separate authenticated integration.
 
 A background task scans every five minutes while the server runs. It sends in-app reminders for stale work after 24 hours, retries an eligible failed correction and escalates when its retry budget is exhausted. Linked requesters receive updates from the original investigation. A failed outcome can reopen a case. Confirmed outcomes become retrievable knowledge. The knowledge search uses simple word overlap. The interpreter receives a bounded conversation and document window. Interpretation events record latency, usage when available and fallback errors.
 
@@ -24,10 +24,10 @@ A background task scans every five minutes while the server runs. It sends in-ap
 
 ## Scope and open work
 
-- The provided tools investigate the sample payment and dialer applications. Other systems need their own authorized integrations. A general-purpose autonomous coding agent is outside this implementation.
-- The local code-review artifact and engineering tickets live in Relay. GitHub, Jira, email, WhatsApp and Slack integrations are not connected. Follow-ups appear in the case timeline.
-- Demo mode is for a trusted local audience. Private mode uses role tokens. Enterprise SSO, named accounts, tenant isolation, secret rotation and tamper-evident external audit storage remain open.
-- The offline interpreter supports known example vocabulary and explicit discovery replies. New unsupported issues request evidence. The optional model can make incorrect classifications. The provider was not exercised with a real account during this build. Requirements are drafts for human review.
+- The provided tools investigate the sample payment, dialer and reminder-delivery applications. Other systems need their own authorized integrations. A general-purpose autonomous coding agent is outside this implementation.
+- The local code-review artifact and engineering tickets live in Mira. GitHub, Jira, email, WhatsApp and Slack integrations are not connected. Follow-ups appear in the case timeline.
+- Demo mode is for a trusted local audience. Account mode uses named accounts and server-side sessions, with optional role tokens. Enterprise SSO, tenant isolation, secret rotation and tamper-evident external audit storage remain open.
+- The offline interpreter supports known example vocabulary and explicit discovery replies. New unsupported issues request evidence. The optional model can make incorrect classifications. Four synthetic live Gemini checks exercised the collections, calling, product and delivery routes. Requirements are drafts for human review.
 - Collections data is seeded for specified branches and dates. The dialer fixture uses two campaigns and recorded example times. Verification applies a change to the case copy so original fixtures can be reused.
 - Ticket completion and product success measurements use human-submitted evidence. Connecting live product analytics would enable independent verification of pilot metrics.
 - Conflicting product feedback is deliberately surfaced for a human decision. General policy conflicts and document authority across external sources require stronger knowledge curation.

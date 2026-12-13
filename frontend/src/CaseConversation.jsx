@@ -23,6 +23,7 @@ const transitions = {
   "Conflict review": [
     ["adopt", "Adopt new scope", "Product owner"],
     ["keep", "Keep previous scope", "Product owner"],
+    ["merge", "Merge using decision note", "Product owner"],
   ],
   "In delivery": [["finish_ticket", "Complete next ticket", "Engineer"]],
   "Awaiting confirmation": [
@@ -73,6 +74,27 @@ export default function CaseConversation({
   );
   const actions = transitions[item.status] || [];
   const draft = ctx.requirements?.at(-1);
+  const classifications = item.events.filter(
+    (e) => e.kind === "Decision" && e.detail?.classification,
+  );
+  const latestClassification = classifications.at(-1);
+  const handoff = item.events.filter((e) => e.kind === "Handoff").at(-1);
+  const interpretations = item.events.filter(
+    (e) => e.kind === "Interpretation",
+  );
+  const totalTokens = interpretations.reduce(
+    (sum, e) => sum + (Number(e.detail?.tokens) || 0),
+    0,
+  );
+  const avgLatency = interpretations.length
+    ? Math.round(
+        interpretations.reduce(
+          (sum, e) => sum + (Number(e.detail?.latency_ms) || 0),
+          0,
+        ) / interpretations.length,
+      )
+    : 0;
+  const interpreterMode = interpretations.at(-1)?.detail?.mode;
   async function submit(e) {
     e.preventDefault();
     if (message.trim() && (await send(message))) setMessage("");
@@ -143,6 +165,34 @@ export default function CaseConversation({
           </form>
         </section>
         <aside className="case-aside">
+          {latestClassification && (
+            <section className="card pad">
+              <h3>Classification</h3>
+              <small>{item.category}</small>
+              <p>{latestClassification.body}</p>
+              {classifications.length > 1 && (
+                <details>
+                  <summary>
+                    Re-classified {classifications.length - 1} time(s)
+                  </summary>
+                  {classifications.map((c) => (
+                    <p key={c.id}>
+                      <strong>
+                        {c.detail.previous} → {c.detail.classification}
+                      </strong>
+                      : {c.body}
+                    </p>
+                  ))}
+                </details>
+              )}
+            </section>
+          )}
+          {item.status === "Escalated" && handoff && (
+            <section className="card pad">
+              <h3>Engineering handoff</h3>
+              <p>{handoff.body}</p>
+            </section>
+          )}
           {ctx.linked_case && (
             <button
               className="outline"
@@ -151,6 +201,7 @@ export default function CaseConversation({
               Open linked case <ArrowUpRight size={14} />
             </button>
           )}
+          {ctx.delivery_attempts && <section className="card pad"><h3>Delivery investigation</h3><small>{ctx.message_id}</small>{ctx.delivery_attempts.map(a=><div key={a.template}><p>{a.template}</p><EvidenceDetails data={a.checks}/></div>)}</section>}
           {ctx.report && (
             <section className="card pad">
               <h3>Payment comparison</h3>
@@ -185,12 +236,16 @@ export default function CaseConversation({
             <section className="card pad">
               <h3>Requirements · v{draft.revision}</h3>
               <EvidenceDetails data={draft} />
+              {ctx.requirements.slice(0,-1).map(old=><details key={old.revision}><summary>Revision {old.revision} · {old.approval}</summary><EvidenceDetails data={old}/></details>)}
             </section>
           )}
           {ctx.pending_change && (
             <section className="card pad">
-              <h3>Proposed change</h3>
+              <h3>Requirement conflict</h3>
+              <small>Current scope · v{draft?.revision}</small><p>{draft?.scope}</p>
+              <small>Proposed by {ctx.change_author || "Requester"}</small>
               <p>{ctx.pending_change}</p>
+              {ctx.queued_changes?.length>0 && <small>{ctx.queued_changes.length} additional proposal(s) pending</small>}
             </section>
           )}
           {ctx.tickets && (
@@ -225,6 +280,19 @@ export default function CaseConversation({
                   {needed && role && role !== needed ? " · " + needed : ""}
                 </button>
               ))}
+            </section>
+          )}
+          {interpretations.length > 0 && (
+            <section className="card pad">
+              <h3>Observability & cost</h3>
+              <EvidenceDetails
+                data={{
+                  interpreter: interpreterMode || "Offline",
+                  model_calls: interpretations.length,
+                  avg_latency_ms: avgLatency,
+                  total_tokens: totalTokens,
+                }}
+              />
             </section>
           )}
         </aside>

@@ -3,7 +3,8 @@ export async function request(path, token, body) {
     method: body === undefined ? "GET" : "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: "Bearer " + token,
+      "X-Relay-Request": "workspace",
+      ...(token && token !== "cookie" ? {Authorization: "Bearer " + token} : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

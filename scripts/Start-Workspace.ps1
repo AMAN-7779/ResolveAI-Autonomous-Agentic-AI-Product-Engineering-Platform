@@ -16,6 +16,6 @@ if (!(Test-Path 'frontend/dist/index.html')) {
         if ($LASTEXITCODE) { throw 'Frontend build failed.' }
     } finally { Pop-Location }
 }
-if (!$env:RELAY_REQUESTER_TOKEN) { $env:RELAY_DEMO_MODE = '1' }
+
 & ./.venv/Scripts/python.exe -m uvicorn workspace_api:app --app-dir backend --host 127.0.0.1 --port 8000
 

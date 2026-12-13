@@ -1,8 +1,8 @@
 {
-  "storage": "PostgreSQL",
+  "storage": "SQLite (isolated regression run)",
   "interpreter": "offline",
-  "passed": 27,
-  "total": 27,
+  "passed": 35,
+  "total": 35,
   "checks": [
     {
       "check": "Ambiguous bug requests missing scope",
@@ -93,6 +93,14 @@
       "passed": true
     },
     {
+      "check": "Retains the first conflict when a second arrives",
+      "passed": true
+    },
+    {
+      "check": "Merged revision keeps the next conflict open",
+      "passed": true
+    },
+    {
       "check": "Retains approved history and creates a new review",
       "passed": true
     },
@@ -102,6 +110,30 @@
     },
     {
       "check": "Reopens an unsuccessful delivery",
+      "passed": true
+    },
+    {
+      "check": "Requests the missing delivery reference",
+      "passed": true
+    },
+    {
+      "check": "Escalates incompatible gateway and caller contracts",
+      "passed": true
+    },
+    {
+      "check": "Uses a successful receipt to ask for confirmation",
+      "passed": true
+    },
+    {
+      "check": "Restricts knowledge review to product owners",
+      "passed": true
+    },
+    {
+      "check": "Prevents stale source reviews",
+      "passed": true
+    },
+    {
+      "check": "Stops decisions based on a disputed policy",
       "passed": true
     },
     {

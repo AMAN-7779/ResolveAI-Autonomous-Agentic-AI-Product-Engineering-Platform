@@ -1,20 +1,33 @@
 """HTTP entry point, authentication, case transactions and follow-up reminders."""
 
 import asyncio
+import json
 import hmac
+import secrets
+from starlette.middleware.sessions import SessionMiddleware
+from starlette.responses import JSONResponse
 import os
 import uuid
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Literal
+from knowledge_reviews import KnowledgeReview, article_library
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Request, Depends, FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from case_database import Article, Case, Event, ROOT, Session, initialize, now, record
 from investigation_tools import ZONES, collection_report
 from manage_case_workflow import act, handle_message
+
+from account_authentication import (
+    current_account,
+    providers,
+    configuration,
+    router,
+    secure,
+)
 
 ROLES = ("Requester", "Engineer", "Product owner")
 DEMO = os.getenv("RELAY_DEMO_MODE", "0") == "1"
@@ -26,7 +39,10 @@ if DEMO:
     KEYS = {role: "demo-" + role.lower().replace(" ", "-") for role in ROLES}
 
 
-def identity(authorization: Annotated[str | None, Header()] = None):
+def identity(request: Request, authorization: Annotated[str | None, Header()] = None):
+    account = current_account(request)
+    if account:
+        return account["role"]
     supplied = (authorization or "").removeprefix("Bearer ")
     for role, key in KEYS.items():
         if key and hmac.compare_digest(key, supplied):
@@ -51,11 +67,11 @@ def send_reminders():
                     db,
                     case,
                     "retry",
-                    "Relay",
+                    "Mira",
                     "Revisiting the failed fixed-zone assumption.",
                 )
             else:
-                act(db, case, "escalate", "Relay", "Automatic retry budget exhausted.")
+                act(db, case, "escalate", "Mira", "Automatic retry budget exhausted.")
         pending = (
             db.query(Case)
             .filter(
@@ -82,7 +98,7 @@ def send_reminders():
                 db,
                 case,
                 "Follow-up",
-                "Relay",
+                "Mira",
                 "This case needs attention: "
                 + case.status
                 + ". Please review its open action.",
@@ -110,7 +126,37 @@ async def lifespan(app):
         await task
 
 
-app = FastAPI(title="Relay Engineering Workspace", lifespan=lifespan)
+app = FastAPI(title="Mira Engineering Workspace", lifespan=lifespan)
+
+
+app.include_router(router)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.getenv("RELAY_OAUTH_STATE_SECRET") or secrets.token_hex(32),
+    session_cookie="relay_oauth_state",
+    max_age=600,
+    https_only=secure,
+    same_site="lax",
+)
+
+
+@app.middleware("http")
+async def protect_browser_writes(request: Request, call_next):
+    is_browser_write = request.cookies.get(
+        "relay_account"
+    ) or request.url.path.startswith("/api/auth/")
+    if (
+        request.method == "POST"
+        and is_browser_write
+        and request.headers.get("X-Relay-Request") != "workspace"
+    ):
+        return JSONResponse(
+            {"detail": "Use the workspace form to submit this action."}, status_code=403
+        )
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 class Message(BaseModel):
@@ -151,12 +197,15 @@ def details(db, case):
 
 
 @app.get("/api/session")
-def session_info():
+def session_info(request: Request):
     return {
         "demo": DEMO,
+        "account": current_account(request),
+        "token_access": any(KEYS.values()),
+        "providers": {name: bool(all(configuration(name))) for name in providers},
         "roles": list(ROLES) if DEMO else [],
-        "interpreter": "Model connected"
-        if os.getenv("OPENAI_API_KEY")
+        "interpreter": "Gemini configured"
+        if os.getenv("GEMINI_API_KEY")
         else "Offline interpreter",
     }
 
@@ -167,13 +216,142 @@ def cases(role=Depends(identity)):
         return [summary(c) for c in db.query(Case).order_by(Case.updated.desc())]
 
 
+@app.get("/api/dashboard")
+def dashboard(role=Depends(identity)):
+    with Session() as db:
+        all_cases = db.query(Case).all()
+        interpretations = (
+            db.query(Event).filter(Event.kind == "Interpretation").all()
+        )
+        recent_events = (
+            db.query(Event, Case.title)
+            .join(Case, Event.case_id == Case.id)
+            .order_by(Event.id.desc())
+            .limit(12)
+            .all()
+        )
+        total_tokens = sum(
+            int((e.detail or {}).get("tokens") or 0) for e in interpretations
+        )
+        latencies = [
+            int((e.detail or {}).get("latency_ms") or 0)
+            for e in interpretations
+            if (e.detail or {}).get("latency_ms") is not None
+        ]
+        avg_latency = round(sum(latencies) / len(latencies)) if latencies else 0
+        return {
+            "counts": {
+                "open_requests": sum(1 for c in all_cases if c.status != "Closed"),
+                "bugs": sum(1 for c in all_cases if c.category == "Bug"),
+                "feature_requests": sum(
+                    1
+                    for c in all_cases
+                    if c.category in ("New feature", "Enhancement", "Product requirement")
+                ),
+                "pending_approvals": sum(
+                    1
+                    for c in all_cases
+                    if c.status
+                    in (
+                        "Awaiting approval",
+                        "Awaiting review",
+                        "Conflict review",
+                        "Configuration review",
+                    )
+                ),
+                "investigating_escalated": sum(
+                    1
+                    for c in all_cases
+                    if c.status
+                    in (
+                        "Investigating",
+                        "Gathering context",
+                        "Needs evidence",
+                        "Escalated",
+                        "Tests failed",
+                        "Reopened",
+                    )
+                ),
+                "resolved_issues": sum(1 for c in all_cases if c.status == "Closed"),
+            },
+            "telemetry": {
+                "agent_executions": len(interpretations),
+                "total_tokens": total_tokens,
+                "estimated_cost_usd": round((total_tokens / 1_000_000) * 0.15, 4),
+                "avg_latency_ms": avg_latency,
+                "open_prd_conflicts": sum(
+                    1
+                    for c in all_cases
+                    if c.status == "Conflict review"
+                    or bool((c.context or {}).get("pending_change"))
+                ),
+            },
+            "recent_activity": [
+                {
+                    "id": e.id,
+                    "case_id": e.case_id,
+                    "case_title": title,
+                    "kind": e.kind,
+                    "actor": e.actor,
+                    "body": e.body,
+                    "created": e.created,
+                }
+                for e, title in recent_events
+            ],
+        }
+
+
+@app.get("/api/evaluations/latest")
+def evaluation_report(role=Depends(identity)):
+    report_file = ROOT / "docs" / "EvaluationResults.json"
+    if not report_file.is_file():
+        raise HTTPException(404, "Run the assignment evaluation suite to generate the first report.")
+    return json.loads(report_file.read_text(encoding="utf-8"))
+
+
 @app.get("/api/knowledge")
 def knowledge(role=Depends(identity)):
     with Session() as db:
-        return [
-            {"id": a.id, "title": a.title, "body": a.body}
-            for a in db.query(Article).order_by(Article.title)
-        ]
+        return article_library(db)
+
+
+class SourceReview(BaseModel):
+    status: Literal["Current", "Disputed", "Outdated"]
+    reason: str = Field(min_length=3, max_length=1000, pattern=r"\S")
+    review_id: int = Field(ge=0)
+
+
+@app.post("/api/knowledge/{article_id}/reviews")
+def review_source(
+    article_id: str, body: SourceReview, request: Request, role=Depends(identity)
+):
+    if role != "Product owner":
+        raise HTTPException(403, "A product owner must review business rules.")
+    with Session.begin() as db:
+        article = db.query(Article).filter_by(id=article_id).with_for_update().first()
+        if not article:
+            raise HTTPException(404, "Unknown knowledge entry.")
+        previous = (
+            db.query(KnowledgeReview)
+            .filter_by(article_id=article_id)
+            .order_by(KnowledgeReview.id.desc())
+            .first()
+        )
+        if (previous.id if previous else 0) != body.review_id:
+            raise HTTPException(
+                409, "The source review changed. Refresh the knowledge library."
+            )
+        account = current_account(request)
+        db.add(
+            KnowledgeReview(
+                article_id=article_id,
+                status=body.status,
+                reason=body.reason.strip(),
+                reviewer=account["name"] if account else role,
+            )
+        )
+        db.flush()
+        return article_library(db)
 
 
 @app.get("/api/sandbox/collections")
@@ -185,7 +363,7 @@ def report(branch: str = "Pune", day: str = "2026-12-10", role=Depends(identity)
 
 
 @app.post("/api/cases", status_code=201)
-def new_case(body: Message, role=Depends(identity)):
+def new_case(body: Message, request: Request, role=Depends(identity)):
     with Session.begin() as db:
         case = Case(
             id=str(uuid.uuid4()),
@@ -196,7 +374,9 @@ def new_case(body: Message, role=Depends(identity)):
         )
         db.add(case)
         db.flush()
-        handle_message(db, case, body.message, role, body.failure_demo)
+        account = current_account(request)
+        author = f"{account['name']} ({role})" if account else role
+        handle_message(db, case, body.message, author, body.failure_demo)
         db.flush()
         return details(db, case)
 
@@ -218,10 +398,12 @@ def case_detail(case_id: str, role=Depends(identity)):
 
 
 @app.post("/api/cases/{case_id}/messages")
-def followup(case_id: str, body: Followup, role=Depends(identity)):
+def followup(case_id: str, body: Followup, request: Request, role=Depends(identity)):
     with Session.begin() as db:
         case = get_case(db, case_id, body.version)
-        handle_message(db, case, body.message, role, body.failure_demo)
+        account = current_account(request)
+        author = f"{account['name']} ({role})" if account else role
+        handle_message(db, case, body.message, author, body.failure_demo)
         db.flush()
         return details(db, case)
 
@@ -234,6 +416,7 @@ def action(case_id: str, body: Action, role=Depends(identity)):
         "finish_ticket": "Engineer",
         "approve": "Product owner",
         "adopt": "Product owner",
+        "merge": "Product owner",
         "keep": "Product owner",
     }
     if body.action in permitted and role != permitted[body.action]:
@@ -250,7 +433,7 @@ def action(case_id: str, body: Action, role=Depends(identity)):
                         db,
                         linked,
                         "Follow-up",
-                        "Relay",
+                        "Mira",
                         "Linked investigation updated: " + case.status,
                         source=case.id,
                     )

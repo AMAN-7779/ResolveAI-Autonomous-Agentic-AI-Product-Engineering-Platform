@@ -1,0 +1,51 @@
+[
+  {
+    "id": "MSG-104",
+    "campaign": "Payment reminders",
+    "events": [
+      "queued",
+      "submitted",
+      "rejected"
+    ],
+    "template": "reminder_v1",
+    "gateway_reason": "Template retired",
+    "approved": [
+      "reminder_v2"
+    ],
+    "caller_versions": [
+      1,
+      2
+    ],
+    "template_versions": {
+      "reminder_v1": [
+        1,
+        2
+      ],
+      "reminder_v2": [
+        2
+      ]
+    }
+  },
+  {
+    "id": "MSG-105",
+    "campaign": "Payment reminders",
+    "events": [
+      "queued",
+      "submitted",
+      "delivered"
+    ],
+    "template": "reminder_v2",
+    "gateway_reason": "Accepted",
+    "approved": [
+      "reminder_v2"
+    ],
+    "caller_versions": [
+      2
+    ],
+    "template_versions": {
+      "reminder_v2": [
+        2
+      ]
+    }
+  }
+]

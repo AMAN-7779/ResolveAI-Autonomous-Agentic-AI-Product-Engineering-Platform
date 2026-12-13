@@ -65,7 +65,7 @@ def git(directory, *args):
         [
             "git",
             "-c",
-            "user.name=Relay Sandbox",
+            "user.name=Mira Sandbox",
             "-c",
             "user.email=sandbox@localhost",
             *args,

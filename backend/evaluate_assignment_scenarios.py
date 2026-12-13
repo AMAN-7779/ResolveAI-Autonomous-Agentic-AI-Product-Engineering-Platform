@@ -23,7 +23,7 @@ def main():
     env = os.environ.copy()
     # Enable provider evaluation explicitly so normal regression runs are reproducible and free.
     if "--with-model" not in sys.argv:
-        env.pop("OPENAI_API_KEY", None)
+        env["GEMINI_API_KEY"] = ""
     db_url = os.getenv("DATABASE_URL")
     schema = "evaluation_" + uuid.uuid4().hex
     results = []
@@ -236,7 +236,26 @@ def main():
                 "Makes a stakeholder conflict visible",
                 product["status"] == "Conflict review",
             )
-            product = action(product, "adopt", "product-owner")
+            product = message(product, "Add supervisor review for disputed notes.")
+            check(
+                "Retains the first conflict when a second arrives",
+                "automatically" in product["context"]["pending_change"]
+                and len(product["context"]["queued_changes"]) == 1,
+            )
+            product = action(
+                product,
+                "merge",
+                "product-owner",
+                "Save a draft automatically; the agent approves the final note.",
+            )
+            check(
+                "Merged revision keeps the next conflict open",
+                product["status"] == "Conflict review"
+                and product["context"]["requirements"][-1]["scope"].startswith(
+                    "Save a draft"
+                ),
+            )
+            product = action(product, "keep", "product-owner")
             drafts = product["context"]["requirements"]
             check(
                 "Retains approved history and creates a new review",
@@ -258,6 +277,49 @@ def main():
             )
             product = action(product, "reopen", note="Pilot missed the time target")
             check("Reopens an unsuccessful delivery", product["status"] == "Reopened")
+            delivery = api(
+                "cases", {"message": "Customers are missing WhatsApp payment messages."}
+            )
+            check(
+                "Requests the missing delivery reference",
+                delivery["status"] == "Needs evidence",
+            )
+            delivery = message(delivery, "MSG-104")
+            check(
+                "Escalates incompatible gateway and caller contracts",
+                delivery["status"] == "Escalated"
+                and len(delivery["context"]["delivery_attempts"]) == 2,
+            )
+            received = api("cases", {"message": "Missing WhatsApp message MSG-105"})
+            check(
+                "Uses a successful receipt to ask for confirmation",
+                received["status"] == "Awaiting confirmation",
+            )
+            review = {
+                "status": "Disputed",
+                "reason": "Policy owner is reviewing the cutoff",
+                "review_id": 0,
+            }
+            check(
+                "Restricts knowledge review to product owners",
+                denied(lambda: api("knowledge/calling/reviews", review), 403),
+            )
+            api("knowledge/calling/reviews", review, "product-owner")
+            check(
+                "Prevents stale source reviews",
+                denied(
+                    lambda: api("knowledge/calling/reviews", review, "product-owner"),
+                    409,
+                ),
+            )
+            blocked = api(
+                "cases", {"message": "Standard campaign cannot call after 7 PM"}
+            )
+            check(
+                "Stops decisions based on a disputed policy",
+                blocked["status"] == "Needs evidence"
+                and any(e["kind"] == "Blocker" for e in blocked["events"]),
+            )
             unknown = api(
                 "cases", {"message": "Something odd happened in our warehouse."}
             )
@@ -281,7 +343,7 @@ def main():
                 if db_url
                 else "SQLite (isolated regression run)",
                 "interpreter": "model enabled"
-                if env.get("OPENAI_API_KEY")
+                if env.get("GEMINI_API_KEY")
                 else "offline",
                 "passed": sum(item["passed"] for item in results),
                 "total": len(results),

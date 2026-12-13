@@ -632,3 +632,158 @@ pre {
     font-size: 25px;
   }
 }
+
+.dark-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #132c26;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.intake-card {
+  margin-bottom: 20px;
+}
+.intake-card .eyeline {
+  margin: 0 0 10px;
+  color: #5b6d67;
+}
+.intake-form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.intake-form input {
+  flex: 1;
+  border: 1px solid #d5ded8;
+  border-radius: 8px;
+  padding: 11px 14px;
+  background: #fbfcfa;
+}
+.intake-btn {
+  padding: 11px 18px;
+  white-space: nowrap;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.kpi-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kpi-card span {
+  font-size: 12px;
+  color: #5b6d67;
+  font-weight: 500;
+}
+.kpi-card strong {
+  font-size: 26px;
+  line-height: 1.1;
+}
+.kpi-red strong {
+  color: #b91c1c;
+}
+.kpi-indigo strong {
+  color: #4338ca;
+}
+.kpi-amber strong {
+  color: #b45309;
+}
+.kpi-blue strong {
+  color: #1d4ed8;
+}
+.kpi-green strong {
+  color: #15803d;
+}
+.ops-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #244b35;
+  font-weight: 600;
+  font-size: 13px;
+}
+.audit-list {
+  display: flex;
+  flex-direction: column;
+}
+.audit-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+  padding: 12px 6px;
+  border-top: 1px solid #ebefe9;
+}
+.audit-row:hover {
+  background: #f7f8f4;
+}
+.audit-title {
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+.audit-title span {
+  color: #5b6d67;
+}
+.audit-row p {
+  font-size: 12px;
+  color: #4a5c56;
+  margin: 0;
+}
+.audit-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.role-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #5b6d67;
+}
+.telemetry-card h3 {
+  margin-bottom: 12px;
+}
+.text-red {
+  color: #b91c1c;
+}
+@media (max-width: 1100px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ops-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .intake-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

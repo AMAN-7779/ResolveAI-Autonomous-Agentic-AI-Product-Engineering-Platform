@@ -1,90 +1,204 @@
-# Relay · AI Product & Engineering Agent
+# Mira — Autonomous AI Product & Engineering Agent
 
-Relay is a working case-management assistant for a fictional collections team. A requester describes a problem, Relay gathers context and uses sandbox tools, and the team reviews and verifies the outcome. The stack is React, Vite, Tailwind CSS, FastAPI and PostgreSQL.
+Mira is an AI-powered platform that helps product, engineering and operations teams manage business problems from the initial request to a verified resolution.
 
-## Start on Windows
+Instead of simply creating tickets, Mira understands the problem, asks follow-up questions, investigates issues, proposes solutions and tracks progress until closure. Human approval is required for sensitive actions.
 
-Install Python 3.11+, Node.js 22.12+ (or 24), Git and PostgreSQL. In PowerShell, open the project directory and run:
+## Features
+
+- **Intelligent requirement gathering:** Understands natural-language requests, remembers context and asks relevant follow-up questions.
+- **Dynamic classification:** Identifies bugs, new features, enhancements, configuration issues and duplicate requests. Revises decisions when new evidence appears.
+- **Autonomous bug investigation:** Examines sandbox records, identifies root causes, prepares fixes in isolated Git branches, runs tests and prepares local pull requests for engineer review.
+- **Product management:** Generates versioned Product Requirements Documents (PRDs), acceptance criteria, success metrics and engineering tickets. Preserves approved requirements when conflicts arise.
+- **Workflow management:** Tracks approvals, blockers, follow-ups and resolution verification.
+- **Knowledge management:** Retrieves historical issues, business rules and verified outcomes, and flags disputed or outdated information.
+- **Security and observability:** Role-based access control, human approvals, audit history, token usage, estimated AI cost and latency tracking.
+- **Failure recovery:** Revisits assumptions and escalates unresolved issues with investigation evidence.
+
+## How Mira Works
+
+```mermaid
+flowchart TD
+    A[User submits a request] --> B[Understand and gather context]
+    B --> C{Enough information?}
+    C -->|No| B
+    C -->|Yes| D{Classify request}
+    D -->|Bug| E[Investigate and test sandbox fix]
+    D -->|Feature or enhancement| F[Draft PRD and resolve conflicts]
+    D -->|Configuration or duplicate| G[Check rules and existing cases]
+    E -->|Tests fail| H[Reinvestigate or escalate]
+    E -->|Tests pass| I[Engineer review]
+    F --> J[Product owner approval]
+    J --> K[Create engineering tickets]
+    I --> L[Track progress and verify outcome]
+    K --> L
+    G --> L
+    H --> L
+    L --> M{Resolution verified?}
+    M -->|No| B
+    M -->|Yes| N[Close case and save knowledge]
+```
+
+The diagram shows the main resolution paths, not a fixed questionnaire. Classification and investigation can change as new information becomes available.
+
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React, Vite, Tailwind CSS, Lucide |
+| Backend | Python 3.11+, FastAPI, SQLAlchemy |
+| Database | PostgreSQL |
+| AI | Google Gemini, structured output validation, offline interpreter fallback |
+| Authentication | Argon2id, session authentication, OAuth |
+| Testing | Python evaluation scripts, Playwright |
+| Deployment | Docker, Docker Compose, PowerShell |
+
+## Application Modules
+
+| Module | Purpose |
+| --- | --- |
+| Dashboard | Request intake, case statistics and AI telemetry |
+| Case Inbox | Conversations, investigations, PRDs and case history |
+| Workflow Queue | Pending work, approvals and responsible roles |
+| Scenario Lab | Demonstrates the five assignment scenarios |
+| Evaluations | Displays saved evaluation results |
+| Knowledge | Historical knowledge and policy review |
+| Sandbox | Safe environment for bug investigation and testing |
+
+## Project Structure
+
+```text
+mira-ai-engineering-agent/
+├── backend/       # API, AI interpretation, workflows, tools and tests
+├── frontend/      # React application and browser verification
+├── docs/          # Architecture, decisions, evaluations and demo video
+├── scripts/       # Windows setup and launch scripts
+├── .dockerignore  # Excludes local files from Docker builds
+├── .env.example   # Environment configuration template
+├── .gitignore     # Excludes secrets and generated files
+├── compose.yaml   # Docker Compose configuration
+├── Dockerfile     # Application container build
+└── README.md      # Project documentation
+```
+
+Local-only files and folders such as `.env`, `.venv/`, `.ruff_cache/` and generated `runtime/` data are intentionally omitted from the repository tree. Keep them out of Git; retain any required runtime fixtures in source-controlled locations.
+
+## Getting Started
+
+### Prerequisites
+
+Python 3.11+, Node.js 22+, Git and PostgreSQL (for local setup), or Docker with Docker Compose.
+
+Run the following commands from the root of the cloned repository.
+
+### Option 1: Windows quick start
 
 ```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 .\scripts\Start-Workspace.ps1
 ```
 
-Open **http://127.0.0.1:8000**. FastAPI also serves interactive API documentation at **/docs**. The script creates a virtual environment, installs dependencies, builds the UI if needed and starts a project-owned PostgreSQL database on localhost port 55432. Its data and generated password stay in the ignored `runtime` directory. Your other databases are independent. Use Ctrl+C to stop the web server. To stop this project's database, use your PostgreSQL installation's `pg_ctl stop -D runtime/postgres-data`.
+The script starts local PostgreSQL, installs dependencies if needed, builds the frontend and starts the application.
 
-If you have an existing database, set `DATABASE_URL` to a SQLAlchemy URL beginning `postgresql+psycopg://` before running the script. The database must already exist and the account must be allowed to create the tables.
+- Application: http://127.0.0.1:8000
+- API documentation: http://127.0.0.1:8000/docs
 
-## Your first case
+### Option 2: Development mode
 
-1. Open **Sandbox**. Choose Pune and 10 December 2026. The dashboard shows ₹95,000 and the finance report shows ₹1,00,000.
-2. Select **Investigate this comparison** and **Open case**. Relay reads the payment records, runs the original failing tests, creates a Git branch with the proposed correction and runs three regression tests.
-3. Open **Activity** to inspect the records, classification, code diff, commit and test output. Under **Demo role**, choose **Engineer**. Approve the fix. Relay applies it to this case's isolated copy and recomputes the original comparison.
-4. Choose **Requester**, enter the verification result and confirm resolution. Open **Knowledge** to see the recorded outcome. The shared Sandbox screen continues to show the original fixture for new investigations.
+After running the initial setup, open two PowerShell terminals at the repository root.
 
-The first three sidebar roles are demonstration identities in an explicitly local demo. For a private deployment, set `RELAY_DEMO_MODE=0` and configure three distinct secret tokens: `RELAY_REQUESTER_TOKEN`, `RELAY_ENGINEER_TOKEN` and `RELAY_PRODUCT_OWNER_TOKEN`. Enter a token in the workspace login form. Add HTTPS and organization-managed identity before exposing a deployment publicly.
-
-## AI modes
-
-The app starts without a key using an offline interpreter for the included collections, calling-hours and product scenarios. For open-ended message interpretation, set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` before starting the server. The backend sends recent conversation, relevant knowledge and case context to the configured model, validates its structured response, and runs only implemented tools. Turn the provider on only for data suitable to send to it. Provider failures fall back to the offline interpreter and record the reason. Never put provider keys in frontend code or Git.
-
-## Other assignment scenarios
-
-- **Product discovery.** Open the productivity example. Answer the three discovery questions with a concrete pain point, affected users and measurable outcome. You can also write “Problem: Writing call notes takes three minutes; users: Collection agents; goal: Reduce the median to two minutes.” Inspect the draft, switch to Product owner and approve it. Switch to Engineer to complete tickets with evidence. Ask the requester to verify the result.
-- **Conflicting stakeholders.** After product approval, send “Save the notes automatically without agent approval.” Review both versions. The Product owner chooses whether to keep the earlier decision or adopt a new revision. Adopted scope needs fresh approval.
-- **Incorrect initial classification.** Report that agents cannot call after 7 PM. Reply “Standard” to see the approved restriction. Open a second case for “Extended” to see a mismatched setting. An engineer can align the sandbox cutoff and verify the permitted call and policy boundary.
-- **Failed resolution.** Select **Failed correction**. A Pune-only patch fails the New York test. Inspect the output, retry with each branch's time zone, or escalate with the evidence attached. The background follow-up scan also retries eligible failed attempts.
-- **Duplicates and recurrence.** Report the same collection discrepancy twice while the first case is open. The second case links to the first and receives updates. A new report after closure can be investigated again.
-- **Status.** Send “What’s the status?” in an existing case or reopen it from the inbox. Case state survives application restarts.
-
-## Development and checks
-
-For live frontend editing, keep the API running and use a second shell:
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-Vite forwards `/api` to port 8000. To refresh the UI served by FastAPI after editing React, run `npm run build` in frontend.
-
-From the project root, run the evaluation suite against an isolated schema in the local PostgreSQL database:
+**Terminal 1 — Backend:**
 
 ```powershell
 . .\scripts\Start-LocalPostgres.ps1
-.\.venv\Scripts\python.exe backend\evaluate_assignment_scenarios.py
+.\.venv\Scripts\python.exe -m uvicorn workspace_api:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
 ```
 
-The suite creates and removes only its own randomly named schema. With no DATABASE_URL it uses a temporary SQLite database. Add `--with-model` and a configured key to evaluate live interpretation. See [measured results](docs/EvaluationResults.json).
-
-To verify the browser workflow and regenerate the silent [demo video](docs/WorkspaceDemonstration.webm), build the UI first, then run:
+**Terminal 2 — Frontend:**
 
 ```powershell
 cd frontend
-npx playwright install --only-shell chromium
-node verify-and-record-demo.mjs
+npm install
+npm run dev
 ```
 
-The browser demo runs in a separate disposable workspace. The recording covers a payment investigation, review, verified closure, knowledge retrieval, product approval and phone-width navigation.
+Open http://localhost:5173. Vite forwards API requests to the backend on port 8000.
 
-## Docker deployment
+### Option 3: Docker
 
-Copy `.env.example` to `.env`, replace the database password with a random URL-safe password, and run `docker compose up --build`. Open http://127.0.0.1:8000. The database and review repositories use named volumes. The default port binding is local. Native Windows startup and PostgreSQL integration were exercised for this delivery. Docker Compose configuration can be validated using `docker compose config --quiet`.
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Set a strong POSTGRES_PASSWORD in .env before starting.
+docker compose up --build
+```
 
-## Reading the source
+Open http://127.0.0.1:8000.
 
-| Start here | Purpose |
+## Environment Configuration
+
+Configure the `.env` file using `.env.example`.
+
+- `GEMINI_API_KEY`: Enables live Gemini interpretation. Without a key, Mira uses its offline interpreter.
+- `DATABASE_URL`: Connects to an existing PostgreSQL database when needed. The local setup uses port 55432.
+- `RELAY_DEMO_MODE=1`: Enables local role-switching demonstrations for Requester, Engineer and Product owner. Keep demo mode disabled outside local demonstrations.
+- `POSTGRES_PASSWORD`: Set a strong password for Docker deployment.
+
+See [Account and Model Setup](docs/AccountAndModelSetup.md) for OAuth configuration and live model verification.
+
+Never commit `.env`, API keys, database credentials or OAuth secrets.
+
+## Assignment Demonstration Scenarios
+
+Open **Scenario Lab** from the sidebar to explore the five mandatory scenarios.
+
+| Scenario | Mira's behaviour |
 | --- | --- |
-| frontend/src/StartWorkspace.jsx | Workspace entry point, inbox, role selection, sandbox and case creation |
-| frontend/src/CaseConversation.jsx | Conversations, evidence, review actions, tickets and versioned requirements |
-| frontend/src/WorkspaceApi.js | Browser-to-backend requests and shared display formatting |
-| backend/workspace_api.py | API routes, authorization, transactions and follow-up checks |
-| backend/interpret_case_message.py | Converts a user's message into validated facts and a proposed tool route |
-| backend/manage_case_workflow.py | Decides what to ask or do and records each decision |
-| backend/investigation_tools.py | Reads payments and runs real tests and Git changes in a case sandbox |
-| backend/case_database.py | Database models, business knowledge and sample payments |
-| backend/sandbox/ | The small reporting and dialer application under investigation |
-| backend/evaluate_assignment_scenarios.py | Repeatable checks for decisions, permissions, tests and outcomes |
+| Ambiguous bug | Asks for branch, date and reference report; identifies a missing ₹5,000 payment caused by timezone grouping; prepares a sandbox fix, tests it and requests engineer review. |
+| Ambiguous requirement | Clarifies the goal of improving agent productivity and creates a versioned PRD without inventing business baselines. |
+| Incorrect classification | Checks calling-hours policies and campaign settings before deciding whether a 7 PM calling restriction is intentional or a configuration issue. |
+| Conflicting information | Preserves approved requirements, highlights conflicting stakeholder requests and waits for product owner approval. |
+| Failed resolution | Records failed tests, revisits assumptions and escalates with evidence when the issue cannot be resolved safely. |
 
-See [architecture, design decisions and limits](docs/ArchitectureAndDecisions.md) for the boundaries of this implementation.
+## Testing and AI Evaluation
 
+Run from the repository root after completing the local setup:
+
+```powershell
+. .\scripts\Start-LocalPostgres.ps1
+
+# 35 evaluation checks covering the assignment scenarios and workflow safeguards
+.\.venv\Scripts\python.exe backend\evaluate_assignment_scenarios.py
+
+# Four live Gemini behaviour checks (requires API key)
+.\.venv\Scripts\python.exe backend\check_live_model_behavior.py
+
+# Account registration and sign-in tests
+.\.venv\Scripts\python.exe backend\test_account_sign_in.py
+
+# Frontend production build
+cd frontend
+npm run build
+```
+
+The evaluation suite covers the five mandatory scenarios, role-based access control, conflict handling and failure recovery. Saved results are available in [EvaluationResults.json](docs/EvaluationResults.json).
+
+## Safety and Current Limitations
+
+- Bug investigation and code changes are performed in an isolated sample application, not an actual production system.
+- Pull requests are prepared locally for engineer review; they are not automatically merged into production.
+- Sensitive actions and conflicting product decisions require human approval.
+- Live AI interpretation requires a Gemini API key. The offline interpreter is a fallback, not a replacement for live model evaluation.
+- Sandbox scenarios do not establish that the system can resolve every real-world engineering issue.
+
+## Documentation and Demo
+
+- [Architecture, engineering decisions and limitations](docs/ArchitectureAndDecisions.md)
+- [Account and AI model setup](docs/AccountAndModelSetup.md)
+- [Saved evaluation results](docs/EvaluationResults.json)
+- [Application demonstration video](docs/WorkspaceDemonstration.webm)
+
+## Author
+
+Aman Kumar Rauniyar
+
+Built for the Autonomous AI Product & Engineering Agent assignment.
