@@ -71,7 +71,7 @@ The diagram shows the main resolution paths, not a fixed questionnaire. Classifi
 mira-ai-engineering-agent/
 ├── backend/       # API, AI interpretation, workflows, tools and tests
 ├── frontend/      # React application and browser verification
-├── docs/          # Architecture, decisions, evaluations and demo video
+├── docs/          # Architecture, decisions and evaluations
 ├── scripts/       # Windows setup and launch scripts
 ├── .dockerignore  # Excludes local files from Docker builds
 ├── .env.example   # Environment configuration template
@@ -195,7 +195,19 @@ The evaluation suite covers the five mandatory scenarios, role-based access cont
 - [Architecture, engineering decisions and limitations](docs/ArchitectureAndDecisions.md)
 - [Account and AI model setup](docs/AccountAndModelSetup.md)
 - [Saved evaluation results](docs/EvaluationResults.json)
-- [Application demonstration video](docs/WorkspaceDemonstration.webm)
+- [Application demonstration script](frontend/verify-and-record-demo.mjs)
+
+### Run the application demo
+
+The Playwright demo script provides automated end-to-end verification of the application. Start Mira using the local setup instructions above, then open a separate terminal at the repository root and run:
+
+```powershell
+cd frontend
+npm install
+node verify-and-record-demo.mjs
+```
+
+Ensure the required Playwright browser and dependencies are installed and the application is running before executing the script. You can also use **Scenario Lab** to demonstrate the five mandatory scenarios interactively.
 
 ## Author
 
