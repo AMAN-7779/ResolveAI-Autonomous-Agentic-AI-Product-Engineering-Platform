@@ -1,16 +1,28 @@
 """Durable case records, ordered audit events, sandbox payments and reusable decisions."""
+
 import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String, Text, create_engine
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    JSON,
+    String,
+    Text,
+    create_engine,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = Path(os.getenv("RELAY_RUNTIME", ROOT / "runtime"))
 RUNTIME.mkdir(parents=True, exist_ok=True)
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://relay@127.0.0.1:55432/relay")
+DATABASE_URL = os.environ.get(
+    "DATABASE_URL", "postgresql+psycopg://relay@127.0.0.1:55432/relay"
+)
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 Session = sessionmaker(bind=engine, expire_on_commit=False)
 Base = declarative_base()
@@ -70,15 +82,36 @@ def initialize():
     with Session.begin() as db:
         if not db.get(Payment, "PAY-102"):
             for key, branch, timestamp, amount, status in [
-                ("PAY-101","Pune","2026-12-10T08:00:00+00:00",95000,"Settled"),
-                ("PAY-102","Pune","2026-12-09T18:45:00+00:00",5000,"Settled"),
-                ("PAY-103","Pune","2026-12-10T06:00:00+00:00",2000,"Pending"),
-                ("PAY-104","New York","2026-12-10T02:00:00+00:00",800,"Settled")]:
-                db.add(Payment(id=key,branch=branch,occurred=timestamp,amount=amount,status=status))
-        for key,title,body in [
-            ("collections","Collection reporting · v1","Count settled payments by the local business date of the branch. Pune uses Asia/Kolkata. New York uses America/New_York."),
-            ("calling","Approved calling hours · v2","In the sandbox, Standard campaigns stop at 19:00 branch time. Extended campaigns stop at 20:00. The Extended dialer currently has a 19:00 setting."),
-            ("notes","Call notes · v1","The sandbox supports manual notes. Transcript availability and time-saving targets must be confirmed with the requester.")]:
-            if not db.get(Article,key):
-                db.add(Article(id=key,title=title,body=body))
-
+                ("PAY-101", "Pune", "2026-12-10T08:00:00+00:00", 95000, "Settled"),
+                ("PAY-102", "Pune", "2026-12-09T18:45:00+00:00", 5000, "Settled"),
+                ("PAY-103", "Pune", "2026-12-10T06:00:00+00:00", 2000, "Pending"),
+                ("PAY-104", "New York", "2026-12-10T02:00:00+00:00", 800, "Settled"),
+            ]:
+                db.add(
+                    Payment(
+                        id=key,
+                        branch=branch,
+                        occurred=timestamp,
+                        amount=amount,
+                        status=status,
+                    )
+                )
+        for key, title, body in [
+            (
+                "collections",
+                "Collection reporting · v1",
+                "Count settled payments by the local business date of the branch. Pune uses Asia/Kolkata. New York uses America/New_York.",
+            ),
+            (
+                "calling",
+                "Approved calling hours · v2",
+                "In the sandbox, Standard campaigns stop at 19:00 branch time. Extended campaigns stop at 20:00. The Extended dialer currently has a 19:00 setting.",
+            ),
+            (
+                "notes",
+                "Call notes · v1",
+                "The sandbox supports manual notes. Transcript availability and time-saving targets must be confirmed with the requester.",
+            ),
+        ]:
+            if not db.get(Article, key):
+                db.add(Article(id=key, title=title, body=body))

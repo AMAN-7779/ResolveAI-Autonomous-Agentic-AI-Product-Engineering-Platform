@@ -1,0 +1,116 @@
+{
+  "storage": "PostgreSQL",
+  "interpreter": "offline",
+  "passed": 27,
+  "total": 27,
+  "checks": [
+    {
+      "check": "Ambiguous bug requests missing scope",
+      "passed": true
+    },
+    {
+      "check": "Finds the missing settled payment",
+      "passed": true
+    },
+    {
+      "check": "Runs real regression tests and opens a local review",
+      "passed": true
+    },
+    {
+      "check": "Links a duplicate to the existing investigation",
+      "passed": true
+    },
+    {
+      "check": "Rejects requester approval of code",
+      "passed": true
+    },
+    {
+      "check": "Corrected code reconciles the original report",
+      "passed": true
+    },
+    {
+      "check": "Rejects stale review requests",
+      "passed": true
+    },
+    {
+      "check": "Stores verified outcomes for future retrieval",
+      "passed": true
+    },
+    {
+      "check": "Rejects a candidate failing another branch",
+      "passed": true
+    },
+    {
+      "check": "Revises the hypothesis and tests a second candidate",
+      "passed": true
+    },
+    {
+      "check": "Escalation retains evidence and attempts",
+      "passed": true
+    },
+    {
+      "check": "Asks which campaign applies",
+      "passed": true
+    },
+    {
+      "check": "Reclassifies a suspected bug using policy",
+      "passed": true
+    },
+    {
+      "check": "Distinguishes a configuration mismatch",
+      "passed": true
+    },
+    {
+      "check": "Restricts sandbox settings changes to engineering",
+      "passed": true
+    },
+    {
+      "check": "Replays the permitted call and the cutoff boundary",
+      "passed": true
+    },
+    {
+      "check": "Notifies duplicate requesters after parent closure",
+      "passed": true
+    },
+    {
+      "check": "Does not invent a baseline or target",
+      "passed": true
+    },
+    {
+      "check": "Builds an actionable product draft",
+      "passed": true
+    },
+    {
+      "check": "A status question preserves the pending scope",
+      "passed": true
+    },
+    {
+      "check": "Creates engineering tickets after approval",
+      "passed": true
+    },
+    {
+      "check": "Makes a stakeholder conflict visible",
+      "passed": true
+    },
+    {
+      "check": "Retains approved history and creates a new review",
+      "passed": true
+    },
+    {
+      "check": "Waits for requester outcome verification",
+      "passed": true
+    },
+    {
+      "check": "Reopens an unsuccessful delivery",
+      "passed": true
+    },
+    {
+      "check": "Requests evidence for an unseen ambiguous report",
+      "passed": true
+    },
+    {
+      "check": "Rejects an invalid role token",
+      "passed": true
+    }
+  ]
+}
