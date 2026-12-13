@@ -68,10 +68,10 @@ The diagram shows the main resolution paths, not a fixed questionnaire. Classifi
 ## Project Structure
 
 ```text
-mira-ai-engineering-agent/
+ResolveAI-Autonomous-Agentic-AI-Product-Engineering-Platform/
 ├── backend/       # API, AI interpretation, workflows, tools and tests
 ├── frontend/      # React application and browser verification
-├── docs/          # Architecture, decisions and evaluations
+├── docs/          # Architecture, decisions, evaluations and demo
 ├── scripts/       # Windows setup and launch scripts
 ├── .dockerignore  # Excludes local files from Docker builds
 ├── .env.example   # Environment configuration template
@@ -195,7 +195,13 @@ The evaluation suite covers the five mandatory scenarios, role-based access cont
 - [Architecture, engineering decisions and limitations](docs/ArchitectureAndDecisions.md)
 - [Account and AI model setup](docs/AccountAndModelSetup.md)
 - [Saved evaluation results](docs/EvaluationResults.json)
-- [Application demonstration script](frontend/verify-and-record-demo.mjs)
+
+### Application Demonstration
+
+The demonstration showcases Mira’s implemented features and workflows in the actual working application. It was recorded using AI-assisted automation.
+
+- [Watch the application demonstration video](docs/MiraAssignmentDemo.webm)
+- [Automated demonstration script](frontend/verify-and-record-demo.mjs)
 
 ### Run the application demo
 
